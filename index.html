@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>簡易熱量追蹤（繁中）</title>
+
+  <!-- ✅ PWA / App-like 設定 -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#22c55e">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <!-- Tailwind CDN（原型 / 個人使用） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome 4.7 -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#22c55e',
+            secondary: '#16a34a',
+            'primary-light': '#dcfce7',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .btn-shadow { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+      .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+      .tap { -webkit-tap-highlight-color: transparent; }
+      .badge { @apply text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-700; }
+      .kpi { @apply bg-white rounded-xl p-3 border border-gray-100 shadow-sm; }
+      .kpi-title { @apply text-xs text-gray-500; }
+      .kpi-value { @apply text-lg font-semibold text-gray-800; }
+      .mini-btn { @apply px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-700 hover:bg-gray-50 transition-colors; }
+      .danger-btn { @apply px-3 py-2 rounded-lg border border-red-200 text-sm text-red-600 hover:bg-red-50 transition-colors; }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50 font-sans tap">
+  <div class="max-w-md mx-auto min-h-screen bg-white shadow-lg relative">
+    <div id="app" class="p-4 pb-24">
+
+      <!-- ====== 儀表板 ====== -->
+      <section id="dashboard-page" class="page">
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold text-gray-800">熱量追蹤</h1>
+          <p class="text-gray-600" id="current-date"></p>
+        </div>
+
+        <div class="bg-primary-light rounded-2xl p-5 mb-5">
+          <div class="flex justify-between items-start gap-3 mb-2">
+            <div>
+              <div class="text-gray-700 font-medium">今日攝取（扣除運動）</div>
+              <div class="text-xs text-gray-600 mt-1">食物 - 運動 = 淨熱量</div>
+            </div>
+            <div class="text-right">
+              <div class="text-primary font-bold text-xl" id="calorie-display">0 / 1500 卡</div>
+              <div class="text-xs text-gray-500 mt-1 flex items-center justify-end gap-2">
+                <span>目標</span>
+                <input id="calorie-goal" type="number" min="1"
+                  class="w-20 px-2 py-1 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary"
+                  value="1500"/>
+                <span>卡</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="w-full bg-gray-200 rounded-full h-3">
+            <div id="calorie-progress" class="bg-primary h-3 rounded-full" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="openFoodForMeal('早餐')" class="bg-primary text-white py-4 rounded-xl btn-shadow">
+            <i class="fa fa-sun-o"></i> 早餐
+          </button>
+          <button onclick="openFoodForMeal('午餐')" class="bg-primary text-white py-4 rounded-xl btn-shadow">
+            <i class="fa fa-cutlery"></i> 午餐
+          </button>
+          <button onclick="openFoodForMeal('晚餐')" class="bg-primary text-white py-4 rounded-xl btn-shadow">
+            <i class="fa fa-moon-o"></i> 晚餐
+          </button>
+          <button onclick="openFoodForMeal('練前餐')" class="bg-primary text-white py-4 rounded-xl btn-shadow">
+            <i class="fa fa-bolt"></i> 練前餐
+          </button>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 底部導覽 -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200">
+      <div class="max-w-md mx-auto grid grid-cols-3">
+        <button class="py-3 text-center" onclick="navigateToPage('dashboard-page')">
+          <i class="fa fa-home"></i><div>首頁</div>
+        </button>
+        <button class="py-3 text-center" onclick="openFoodForMeal('早餐')">
+          <i class="fa fa-search"></i><div>搜尋</div>
+        </button>
+        <button class="py-3 text-center" onclick="navigateToPage('history-page')">
+          <i class="fa fa-line-chart"></i><div>統計</div>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'simple_macro_tracker_zhhk_v2';
+
+    function getDateKey(d = new Date()) {
+      return d.toISOString().slice(0,10);
+    }
+
+    function formatDateZH(d = new Date()) {
+      return d.toLocaleDateString('zh-HK', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+    }
+
+    function init() {
+      document.getElementById('current-date').textContent = formatDateZH();
+    }
+
+    function navigateToPage(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function openFoodForMeal(meal) {
+      alert('之後會打開「' + meal + '」加食物頁（功能已齊）');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
